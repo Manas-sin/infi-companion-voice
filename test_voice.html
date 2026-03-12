@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infi Voice Tester v2</title>
+<style>
+  /* ── Reset ─────────────────────────────────────────────────── */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #0a0a0a;
+    color: #e0e0e0;
+    min-height: 100vh;
+    padding: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+  h1 { font-size: 1.3rem; font-weight: 700; color: #fff; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; background: #1e3a6e; color: #93c5fd; margin-left: 10px; }
+  #headerState { font-size: 0.82rem; color: #555; }
+
+  /* ── Layout ─────────────────────────────────────────────────── */
+  .grid { display: grid; grid-template-columns: 290px 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+  .left-col, .right-col { display: flex; flex-direction: column; gap: 14px; }
+
+  /* ── Cards ──────────────────────────────────────────────────── */
+  .card { background: #141414; border: 1px solid #222; border-radius: 12px; padding: 18px; }
+  .card-title { font-size: 0.7rem; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.09em; margin-bottom: 14px; }
+
+  /* ── Inputs ─────────────────────────────────────────────────── */
+  input[type="text"] { width: 100%; background: #0d0d0d; border: 1px solid #2a2a2a; border-radius: 8px; padding: 9px 12px; color: #e0e0e0; font-size: 0.82rem; outline: none; font-family: monospace; }
+  input[type="text"]::placeholder { color: #3a3a3a; }
+  input[type="text"]:focus { border-color: #3a3a3a; }
+
+  /* ── Buttons ─────────────────────────────────────────────────── */
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.83rem; font-weight: 500; transition: all 0.12s; white-space: nowrap; }
+  button:disabled { opacity: 0.3; cursor: not-allowed !important; }
+  #btnConnect    { background: #2563eb; color: #fff; }
+  #btnConnect:hover:not(:disabled) { background: #1d4ed8; }
+  #btnDisconnect { background: #1e1e1e; color: #aaa; border: 1px solid #2a2a2a; }
+  #btnDisconnect:hover:not(:disabled) { background: #252525; }
+
+  /* ── Toggle ──────────────────────────────────────────────────── */
+  .toggle-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 0.8rem; color: #888; cursor: pointer; user-select: none; }
+  .toggle { position: relative; width: 36px; height: 19px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: #222; border-radius: 10px; transition: 0.2s; border: 1px solid #2a2a2a; }
+  .slider:before { content: ""; position: absolute; height: 13px; width: 13px; left: 2px; bottom: 2px; background: #555; border-radius: 50%; transition: 0.2s; }
+  input:checked + .slider { background: #1d4ed8; border-color: #2563eb; }
+  input:checked + .slider:before { transform: translateX(17px); background: #fff; }
+
+  /* ── State Display ───────────────────────────────────────────── */
+  #stateBox { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 10px; background: #0d0d0d; border: 1px solid #1e1e1e; transition: border-color 0.3s, background 0.3s; }
+  #stateDot { width: 13px; height: 13px; border-radius: 50%; background: #333; flex-shrink: 0; transition: background 0.3s; }
+  #stateLabel { font-size: 1rem; font-weight: 600; color: #aaa; transition: color 0.3s; }
+  #stateDesc  { font-size: 0.77rem; color: #555; margin-top: 4px; }
+
+  .s-connecting #stateDot { background: #3b82f6; animation: pdot 1s infinite; }
+  .s-connecting #stateLabel { color: #93c5fd; }
+  .s-connecting { border-color: #1e3a6e !important; }
+
+  .s-greeting #stateDot { background: #eab308; animation: pdot 0.9s infinite; }
+  .s-greeting #stateLabel { color: #fde047; }
+  .s-greeting { border-color: #3a2800 !important; background: #0d0a00 !important; }
+
+  .s-idle #stateDot { background: #22c55e; }
+  .s-idle #stateLabel { color: #86efac; }
+  .s-idle { border-color: #143d20 !important; }
+
+  .s-listening #stateDot { background: #f97316; animation: pdot 0.5s infinite; }
+  .s-listening #stateLabel { color: #fdba74; }
+  .s-listening { border-color: #3d1a00 !important; background: #0d0700 !important; }
+
+  .s-speaking #stateDot { background: #a855f7; animation: pdot 0.7s infinite; }
+  .s-speaking #stateLabel { color: #d8b4fe; }
+  .s-speaking { border-color: #2d1447 !important; background: #0c0812 !important; }
+
+  .s-error #stateDot { background: #ef4444; }
+  .s-error #stateLabel { color: #fca5a5; }
+  .s-error { border-color: #3d1212 !important; }
+
+  @keyframes pdot { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.4; transform:scale(0.8); } }
+
+  /* ── Audio Viz ───────────────────────────────────────────────── */
+  .viz-row { margin-top: 14px; }
+  .viz-label { font-size: 0.72rem; color: #555; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .viz-label span { color: #888; font-family: monospace; }
+  canvas { width: 100%; height: 48px; display: block; border-radius: 6px; background: #0c0c0c; }
+
+  /* ── Mic Mode ────────────────────────────────────────────────── */
+  .mode-row { display: flex; gap: 8px; margin-top: 14px; }
+  .mode-btn { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #222; background: #0d0d0d; color: #555; font-size: 0.78rem; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .mode-btn.active { border-color: #2563eb; background: #0f2043; color: #93c5fd; }
+  .mode-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  #btnPtt { width: 100%; padding: 16px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; margin-top: 10px; background: #0d1a0d; color: #4ade80; border: 2px solid #166534; transition: all 0.1s; user-select: none; -webkit-user-select: none; }
+  #btnPtt.active { background: #1f0a0a; color: #f87171; border-color: #991b1b; transform: scale(0.98); }
+  #btnPtt:disabled { opacity: 0.2; cursor: not-allowed; transform: none; }
+  .ptt-hint { text-align: center; font-size: 0.72rem; color: #3a3a3a; margin-top: 7px; }
+  .ptt-hint kbd { background: #181818; border: 1px solid #2a2a2a; border-radius: 4px; padding: 1px 6px; font-size: 0.7rem; color: #666; }
+
+  /* ── Stats ───────────────────────────────────────────────────── */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: #0d0d0d; border-radius: 8px; padding: 10px 12px; }
+  .stat-val { font-size: 0.95rem; font-weight: 600; color: #ddd; font-family: monospace; }
+  .stat-key { font-size: 0.68rem; color: #4a4a4a; margin-top: 3px; }
+  #statSession { margin-top: 10px; font-size: 0.7rem; color: #3a3a3a; font-family: monospace; word-break: break-all; }
+
+  /* ── Log ─────────────────────────────────────────────────────── */
+  .log-header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .log-title { font-size: 0.7rem; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.09em; margin-right: 4px; }
+  .flt { padding: 2px 9px; border-radius: 4px; border: 1px solid #1e1e1e; background: transparent; color: #4a4a4a; font-size: 0.7rem; cursor: pointer; transition: all 0.12s; }
+  .flt.active { border-color: #2563eb; background: #0f2043; color: #93c5fd; }
+  .log-actions { margin-left: auto; display: flex; gap: 6px; }
+  .act { padding: 3px 9px; border-radius: 6px; border: 1px solid #1e1e1e; background: #0d0d0d; color: #555; font-size: 0.72rem; cursor: pointer; transition: all 0.12s; }
+  .act:hover { color: #aaa; border-color: #2a2a2a; }
+  .act.on { color: #93c5fd; border-color: #2563eb; background: #0f2043; }
+
+  #log { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .msg { padding: 5px 10px; border-radius: 5px; display: flex; gap: 10px; font-size: 0.76rem; font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace; line-height: 1.5; }
+  .msg.hidden { display: none; }
+  .mt { color: #3a3a3a; flex-shrink: 0; }
+  .mc { flex-shrink: 0; width: 42px; font-weight: 700; font-size: 0.68rem; text-transform: uppercase; }
+  .mm { color: #bbb; word-break: break-word; }
+
+  .msg.system .mc { color: #4a4a4a; background: #0f0f0f; }
+  .msg.system { background: #0f0f0f; }
+  .msg.webrtc { background: #0a1220; }
+  .msg.webrtc .mc { color: #60a5fa; }
+  .msg.audio  { background: #0a130a; }
+  .msg.audio  .mc { color: #4ade80; }
+  .msg.gemini { background: #140a20; }
+  .msg.gemini .mc { color: #c084fc; }
+  .msg.error  { background: #150808; border-left: 2px solid #dc2626; }
+  .msg.error  .mc { color: #f87171; }
+  .msg.warn   { background: #131000; }
+  .msg.warn   .mc { color: #fbbf24; }
+
+  #log::-webkit-scrollbar { width: 4px; }
+  #log::-webkit-scrollbar-track { background: #0a0a0a; }
+  #log::-webkit-scrollbar-thumb { background: #222; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Infi Voice <span class="badge">WebRTC v2</span></h1>
+  <span id="headerState">Not connected</span>
+</div>
+
+<div class="grid">
+
+  <!-- Left column ─────────────────────────────────────────────── -->
+  <div class="left-col">
+
+    <div class="card">
+      <div class="card-title">Authentication</div>
+      <input type="text" id="tokenInput" placeholder="Paste JWT token…" />
+      <div class="btn-row">
+        <button id="btnConnect">Connect</button>
+        <button id="btnDisconnect" disabled>Disconnect</button>
+      </div>
+      <label class="toggle-row">
+        <span class="toggle">
+          <input type="checkbox" id="chkAutoReconnect">
+          <span class="slider"></span>
+        </span>
+        Auto-reconnect on drop
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Session Stats</div>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-val" id="statUptime">—</div><div class="stat-key">Uptime</div></div>
+        <div class="stat"><div class="stat-val" id="statTurns">0</div><div class="stat-key">Gemini Turns</div></div>
+        <div class="stat"><div class="stat-val" id="statIce">—</div><div class="stat-key">ICE State</div></div>
+        <div class="stat"><div class="stat-val" id="statConn">—</div><div class="stat-key">WebRTC</div></div>
+      </div>
+      <div id="statSession">No active session</div>
+    </div>
+
+  </div>
+
+  <!-- Right column ────────────────────────────────────────────── -->
+  <div class="right-col">
+
+    <div class="card">
+      <div class="card-title">Status</div>
+      <div id="stateBox">
+        <div id="stateDot"></div>
+        <div>
+          <div id="stateLabel">Disconnected</div>
+          <div id="stateDesc">Click Connect to start a voice session</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Audio</div>
+      <div class="viz-row">
+        <div class="viz-label">Mic Input <span id="micPct">0%</span></div>
+        <canvas id="micCanvas" width="600" height="48"></canvas>
+      </div>
+      <div class="viz-row" style="margin-top:12px">
+        <div class="viz-label">Gemini Output <span id="outPct">silent</span></div>
+        <canvas id="outCanvas" width="600" height="48"></canvas>
+      </div>
+      <div class="mode-row">
+        <button class="mode-btn active" id="modePtt">Push-to-Talk</button>
+        <button class="mode-btn" id="modeAlways">Always On</button>
+      </div>
+      <button id="btnPtt" disabled>Hold to Talk</button>
+      <div class="ptt-hint">or hold <kbd>Space</kbd></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Log ──────────────────────────────────────────────────────── -->
+<div class="card">
+  <div class="log-header">
+    <span class="log-title">Log</span>
+    <button class="flt active" data-cat="all">ALL</button>
+    <button class="flt" data-cat="webrtc">WebRTC</button>
+    <button class="flt" data-cat="audio">Audio</button>
+    <button class="flt" data-cat="gemini">Gemini</button>
+    <button class="flt" data-cat="error">Errors</button>
+    <div class="log-actions">
+      <button class="act on" id="btnAutoScroll">↓ Auto</button>
+      <button class="act" id="btnClearLog">Clear</button>
+      <button class="act" id="btnDlLog">Download</button>
+    </div>
+  </div>
+  <div id="log"></div>
+</div>
+
+<audio id="remoteAudio" autoplay playsinline></audio>
+
+<script>
+const VOICE_BASE = "http://localhost:8001";
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let pc             = null;
+let localStream    = null;
+let sessionId      = null;
+let micMode        = "ptt";   // "ptt" | "always"
+let isPttDown      = false;
+let alwaysOnActive = false;
+let appState       = "disconnected";
+let turnCount      = 0;
+let uptimeStart    = null;
+let uptimeTimer    = null;
+let reconnectTimer = null;
+let autoScroll     = true;
+let logFilter      = "all";
+let micAnalyser    = null;
+let outAnalyser    = null;
+let micACtx        = null;
+let rafId          = null;
+let wasSpeaking    = false;
+let silenceTimer   = null;
+
+// ── DOM ───────────────────────────────────────────────────────────────────────
+const tokenInput  = document.getElementById("tokenInput");
+const btnConnect  = document.getElementById("btnConnect");
+const btnDisconn  = document.getElementById("btnDisconnect");
+const btnPtt      = document.getElementById("btnPtt");
+const modePtt     = document.getElementById("modePtt");
+const modeAlways  = document.getElementById("modeAlways");
+const chkAutoRC   = document.getElementById("chkAutoReconnect");
+const logEl       = document.getElementById("log");
+const micCanvas   = document.getElementById("micCanvas");
+const outCanvas   = document.getElementById("outCanvas");
+const micCtx2d    = micCanvas.getContext("2d");
+const outCtx2d    = outCanvas.getContext("2d");
+const remoteAudio = document.getElementById("remoteAudio");
+const statUptime  = document.getElementById("statUptime");
+const statTurns   = document.getElementById("statTurns");
+const statIce     = document.getElementById("statIce");
+const statConn    = document.getElementById("statConn");
+const statSession = document.getElementById("statSession");
+const headerState = document.getElementById("headerState");
+
+// ── State Machine ─────────────────────────────────────────────────────────────
+const STATE_CFG = {
+  disconnected: { label: "Disconnected",    desc: "Click Connect to start a voice session",         cls: "" },
+  connecting:   { label: "Connecting…",     desc: "Exchanging SDP and ICE candidates with proxy",   cls: "s-connecting" },
+  greeting:     { label: "Greeting",        desc: "Gemini is greeting you in Hindi — please wait…", cls: "s-greeting" },
+  idle:         { label: "Ready",           desc: "Hold Space (or button) — release to send to Gemini", cls: "s-idle" },
+  listening:    { label: "Recording",      desc: "Recording — release to send your question",        cls: "s-listening" },
+  speaking:     { label: "Gemini Speaking", desc: "Gemini is responding…",                          cls: "s-speaking" },
+  error:        { label: "Error",           desc: "Connection failed — see log for details",        cls: "s-error" },
+};
+
+function setState(name) {
+  if (appState === name) return;
+  const prev = appState;
+  appState = name;
+  const cfg = STATE_CFG[name] || STATE_CFG.disconnected;
+  document.getElementById("stateLabel").textContent = cfg.label;
+  document.getElementById("stateDesc").textContent  = cfg.desc;
+  document.getElementById("stateBox").className     = cfg.cls;
+  headerState.textContent = cfg.label;
+  addLog("system", "State: " + prev + " → " + name);
+}
+
+// ── Logging ───────────────────────────────────────────────────────────────────
+function addLog(cat, msg) {
+  const el = document.createElement("div");
+  el.className = "msg " + cat;
+  el.dataset.cat = cat;
+  if (logFilter !== "all" && cat !== logFilter) el.classList.add("hidden");
+
+  const mt = document.createElement("span"); mt.className = "mt"; mt.textContent = new Date().toLocaleTimeString("en-US", { hour12: false });
+  const mc = document.createElement("span"); mc.className = "mc"; mc.textContent = cat.slice(0, 6);
+  const mm = document.createElement("span"); mm.className = "mm"; mm.textContent = msg;
+  el.append(mt, mc, mm);
+
+  logEl.appendChild(el);
+  if (autoScroll) logEl.scrollTop = logEl.scrollHeight;
+  console.log("[" + cat.toUpperCase() + "]", msg);
+}
+
+// ── Log controls ──────────────────────────────────────────────────────────────
+document.querySelectorAll(".flt[data-cat]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".flt[data-cat]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    logFilter = btn.dataset.cat;
+    logEl.querySelectorAll(".msg").forEach(m => {
+      m.classList.toggle("hidden", logFilter !== "all" && m.dataset.cat !== logFilter);
+    });
+  });
+});
+
+document.getElementById("btnAutoScroll").addEventListener("click", function() {
+  autoScroll = !autoScroll;
+  this.classList.toggle("on", autoScroll);
+  this.textContent = autoScroll ? "↓ Auto" : "↓ Manual";
+});
+
+document.getElementById("btnClearLog").addEventListener("click", () => { logEl.innerHTML = ""; });
+
+document.getElementById("btnDlLog").addEventListener("click", () => {
+  const lines = [...logEl.querySelectorAll(".msg")].map(el =>
+    [...el.querySelectorAll("span")].map(s => s.textContent).join("  ")
+  );
+  const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "infi-voice-" + new Date().toISOString().slice(0, 19).replace(/:/g, "-") + ".log";
+  a.click();
+});
+
+// ── Uptime ────────────────────────────────────────────────────────────────────
+function startUptime() {
+  uptimeStart = Date.now();
+  uptimeTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - uptimeStart) / 1000);
+    statUptime.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }, 1000);
+}
+
+function stopUptime() {
+  clearInterval(uptimeTimer); uptimeTimer = null;
+  statUptime.textContent = "—";
+  turnCount = 0; statTurns.textContent = "0";
+  uptimeStart = null;
+}
+
+// ── Audio visualization ───────────────────────────────────────────────────────
+function drawBars(ctx, analyser, canvas, r, g, b) {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!analyser) {
+    ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+    return 0;
+  }
+
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+
+  const bars = 52, bw = Math.floor(W / bars) - 1, step = Math.floor(data.length / bars);
+  let total = 0;
+  for (let i = 0; i < bars; i++) {
+    let sum = 0;
+    for (let j = 0; j < step; j++) sum += data[i * step + j];
+    const v = (sum / step) / 255;
+    total += v;
+    const bh = Math.max(2, v * H * 0.9);
+    const x = i * (bw + 1), y = (H - bh) / 2;
+    const a = 0.25 + v * 0.75;
+    ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + a + ")";
+    if (v > 0.25) { ctx.shadowColor = "rgba(" + r + "," + g + "," + b + ",0.5)"; ctx.shadowBlur = 6; }
+    ctx.fillRect(x, y, bw, bh);
+    ctx.shadowBlur = 0;
+  }
+  return total / bars;
+}
+
+function startViz() {
+  cancelAnimationFrame(rafId);
+  function frame() {
+    rafId = requestAnimationFrame(frame);
+    const micAvg = drawBars(micCtx2d, micAnalyser, micCanvas, 74, 222, 128);
+    const outAvg = drawBars(outCtx2d, outAnalyser, outCanvas, 168, 85, 247);
+
+    if (micAnalyser) {
+      document.getElementById("micPct").textContent = Math.round(micAvg * 100) + "%";
+    }
+
+    if (outAnalyser) {
+      const lvl = Math.round(outAvg * 100);
+      document.getElementById("outPct").textContent = lvl > 2 ? lvl + "%" : "silent";
+
+      if (lvl > 4) {
+        if (!wasSpeaking) {
+          wasSpeaking = true;
+          clearTimeout(silenceTimer); silenceTimer = null;
+          turnCount++;
+          statTurns.textContent = turnCount;
+          if (appState !== "listening") setState("speaking");
+          addLog("gemini", "Turn #" + turnCount + " — Gemini is speaking");
+        } else {
+          clearTimeout(silenceTimer); silenceTimer = null;
+        }
+      } else if (wasSpeaking && !silenceTimer) {
+        silenceTimer = setTimeout(() => {
+          wasSpeaking = false; silenceTimer = null;
+          addLog("gemini", "Turn #" + turnCount + " complete");
+          if (!isPttDown && !alwaysOnActive) setState("idle");
+        }, 1500);
+      }
+    }
+  }
+  frame();
+}
+
+function stopViz() {
+  cancelAnimationFrame(rafId); rafId = null;
+  micCtx2d.clearRect(0, 0, micCanvas.width, micCanvas.height);
+  outCtx2d.clearRect(0, 0, outCanvas.width, outCanvas.height);
+  document.getElementById("micPct").textContent = "0%";
+  document.getElementById("outPct").textContent = "silent";
+}
+
+// ── Mic helpers ───────────────────────────────────────────────────────────────
+function enableMic() {
+  if (!localStream) return;
+  localStream.getAudioTracks().forEach(t => { t.enabled = true; });
+  if (appState === "idle" || appState === "speaking") setState("listening");
+  addLog("audio", "Mic enabled — sending to Gemini");
+}
+
+function disableMic() {
+  if (!localStream) return;
+  localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+  if (appState === "listening") setState(wasSpeaking ? "speaking" : "idle");
+  addLog("audio", "Mic muted");
+}
+
+// ── Mic mode ──────────────────────────────────────────────────────────────────
+function setMode(mode) {
+  micMode = mode;
+  modePtt.classList.toggle("active", mode === "ptt");
+  modeAlways.classList.toggle("active", mode === "always");
+
+  if (mode === "ptt") {
+    alwaysOnActive = false;
+    btnPtt.textContent = "Hold to Talk";
+    if (localStream) disableMic();
+    addLog("system", "Mode: Push-to-Talk — hold button or Space");
+  } else {
+    alwaysOnActive = true;
+    btnPtt.textContent = "Mic is Always On";
+    if (localStream) enableMic();
+    addLog("system", "Mode: Always On — mic is live");
+  }
+}
+
+modePtt.addEventListener("click", () => { if (!btnPtt.disabled) setMode("ptt"); });
+modeAlways.addEventListener("click", () => { if (!btnPtt.disabled) setMode("always"); });
+
+// PTT button interactions
+async function pttDown() {
+  if (micMode !== "ptt" || !localStream || btnPtt.disabled) return;
+  if (isPttDown) return;
+  isPttDown = true;
+  btnPtt.classList.add("active");
+  btnPtt.textContent = "🔴 Listening…";
+  enableMic();
+  if (sessionId) {
+    try {
+      await fetch(VOICE_BASE + "/voice/ptt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, active: true }),
+      });
+    } catch (err) { addLog("warn", "PTT start signal failed: " + err.message); }
+  }
+}
+
+async function pttUp() {
+  if (!isPttDown) return;
+  isPttDown = false;
+  btnPtt.classList.remove("active");
+  btnPtt.textContent = "Hold to Talk";
+  disableMic();
+  if (sessionId) {
+    try {
+      await fetch(VOICE_BASE + "/voice/ptt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, active: false }),
+      });
+      addLog("audio", "PTT released — sending buffered audio to Gemini");
+    } catch (err) { addLog("warn", "PTT end signal failed: " + err.message); }
+  }
+}
+
+btnPtt.addEventListener("mousedown", pttDown);
+btnPtt.addEventListener("mouseup",   pttUp);
+btnPtt.addEventListener("mouseleave", pttUp);
+btnPtt.addEventListener("touchstart", e => { e.preventDefault(); pttDown(); }, { passive: false });
+btnPtt.addEventListener("touchend",   e => { e.preventDefault(); pttUp(); },   { passive: false });
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !e.repeat && micMode === "ptt" && localStream && !btnPtt.disabled) {
+    e.preventDefault();
+    pttDown();
+  }
+});
+document.addEventListener("keyup", e => {
+  if (e.code === "Space" && micMode === "ptt") pttUp();
+});
+
+// ── Connect ───────────────────────────────────────────────────────────────────
+async function connect() {
+  const token = tokenInput.value.trim();
+  if (!token) { alert("Paste a JWT token first."); return; }
+
+  clearTimeout(reconnectTimer); reconnectTimer = null;
+  btnConnect.disabled = true;
+  btnDisconn.disabled = true;
+  setState("connecting");
+
+  // Mic access
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    addLog("audio", "Microphone access granted");
+  } catch (err) {
+    addLog("error", "Mic denied: " + err.message);
+    setState("error");
+    btnConnect.disabled = false;
+    return;
+  }
+
+  // Attach mic analyser (works even when track is muted)
+  micACtx = new AudioContext();
+  micAnalyser = micACtx.createAnalyser();
+  micAnalyser.fftSize = 256;
+  micACtx.createMediaStreamSource(localStream).connect(micAnalyser);
+
+  // Mute mic until user explicitly speaks
+  localStream.getAudioTracks().forEach(t => { t.enabled = false; });
+  startViz();
+
+  // Peer connection
+  sessionId = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+  pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  statSession.textContent = "Session: " + sessionId;
+  addLog("webrtc", "Session: " + sessionId);
+
+  localStream.getTracks().forEach(t => {
+    pc.addTrack(t, localStream);
+    addLog("webrtc", "Added " + t.kind + " track");
+  });
+
+  // Remote track → Gemini audio + output level analyser
+  pc.ontrack = (event) => {
+    addLog("audio", "Remote " + event.track.kind + " track received");
+    remoteAudio.srcObject = event.streams[0];
+
+    const outACtx = new AudioContext();
+    outAnalyser = outACtx.createAnalyser();
+    outAnalyser.fftSize = 256;
+    outACtx.createMediaStreamSource(event.streams[0]).connect(outAnalyser);
+    addLog("audio", "Output analyser attached — watching Gemini audio level");
+
+    setState("idle");
+    addLog("gemini", "Connected — press and hold to talk");
+  };
+
+  // ICE candidates → forward to proxy
+  pc.onicecandidate = async (ev) => {
+    if (!ev.candidate) return;
+    addLog("webrtc", "ICE: " + ev.candidate.type + " (" + (ev.candidate.protocol || "?") + ")");
+    try {
+      await fetch(VOICE_BASE + "/voice/ice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: sessionId,
+          candidate: ev.candidate.candidate,
+          sdpMid: ev.candidate.sdpMid,
+          sdpMLineIndex: ev.candidate.sdpMLineIndex,
+        }),
+      });
+    } catch (err) {
+      addLog("warn", "ICE send failed: " + err.message);
+    }
+  };
+
+  // WebRTC connection state
+  pc.onconnectionstatechange = () => {
+    const s = pc.connectionState;
+    statConn.textContent = s;
+    addLog("webrtc", "Connection: " + s);
+
+    if (s === "connected") {
+      btnDisconn.disabled = false;
+      btnPtt.disabled = false;
+      startUptime();
+      if (micMode === "always") { alwaysOnActive = true; enableMic(); }
+    } else if (s === "failed" || s === "closed") {
+      setState("error");
+      const doReconnect = chkAutoRC.checked;
+      cleanup(false);
+      if (doReconnect) {
+        addLog("system", "Auto-reconnect in 3 s…");
+        reconnectTimer = setTimeout(connect, 3000);
+      }
+    } else if (s === "disconnected") {
+      addLog("webrtc", "Peer disconnected (may auto-recover)");
+    }
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    statIce.textContent = pc.iceConnectionState;
+    addLog("webrtc", "ICE state: " + pc.iceConnectionState);
+  };
+
+  // SDP offer
+  addLog("webrtc", "Creating SDP offer…");
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  addLog("webrtc", "Offer ready — sending to proxy");
+
+  let answer;
+  try {
+    const resp = await fetch(VOICE_BASE + "/voice/offer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ sdp: pc.localDescription.sdp, type: pc.localDescription.type, session_id: sessionId }),
+    });
+    if (!resp.ok) throw new Error("HTTP " + resp.status + ": " + (await resp.text()));
+    answer = await resp.json();
+    addLog("webrtc", "SDP answer received ✓");
+  } catch (err) {
+    addLog("error", "Offer rejected: " + err.message);
+    setState("error");
+    cleanup(false);
+    btnConnect.disabled = false;
+    return;
+  }
+
+  await pc.setRemoteDescription(new RTCSessionDescription(answer));
+  addLog("webrtc", "SDP complete — waiting for ICE…");
+}
+
+// ── Disconnect ────────────────────────────────────────────────────────────────
+async function disconnect() {
+  clearTimeout(reconnectTimer); reconnectTimer = null;
+  if (sessionId) {
+    try { await fetch(VOICE_BASE + "/voice/session/" + sessionId, { method: "DELETE" }); } catch {}
+  }
+  cleanup(true);
+}
+
+function cleanup(manual) {
+  stopUptime(); stopViz();
+  clearTimeout(silenceTimer); silenceTimer = null;
+  micAnalyser = null; outAnalyser = null;
+  if (micACtx) { micACtx.close().catch(() => {}); micACtx = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  if (pc) { pc.close(); pc = null; }
+  remoteAudio.srcObject = null;
+  isPttDown = false; alwaysOnActive = false; wasSpeaking = false;
+  sessionId = null;
+  statSession.textContent = "No active session";
+  statIce.textContent = "—"; statConn.textContent = "—";
+  btnConnect.disabled = false; btnDisconn.disabled = true; btnPtt.disabled = true;
+  btnPtt.classList.remove("active");
+  btnPtt.textContent = micMode === "ptt" ? "Hold to Talk" : "Mic is Always On";
+  setState("disconnected");
+  if (manual) addLog("system", "Disconnected — ready to reconnect");
+}
+
+// ── Persistence (localStorage — survives page reload) ─────────────────────────
+const saved = localStorage.getItem("infi_voice_jwt");
+if (saved) { tokenInput.value = saved; }
+tokenInput.addEventListener("input", () => {
+  const v = tokenInput.value.trim();
+  if (v) localStorage.setItem("infi_voice_jwt", v);
+});
+
+// Optional: ?token=xxx in URL
+const urlTok = new URLSearchParams(location.search).get("token");
+if (urlTok) {
+  tokenInput.value = urlTok;
+  localStorage.setItem("infi_voice_jwt", urlTok);
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+btnConnect.addEventListener("click", connect);
+btnDisconn.addEventListener("click", disconnect);
+tokenInput.addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
+
+startViz();
+addLog("system", "Infi Voice Tester v2 ready");
+addLog("system", "Token saved in localStorage — paste once, never again");
+addLog("system", "Push-to-Talk: hold button or hold Space bar");
+</script>
+</body>
+</html>

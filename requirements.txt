@@ -1,0 +1,17 @@
+fastapi==0.115.0
+pydantic-settings==2.3.4
+uvicorn[standard]==0.30.6
+python-dotenv==1.0.1
+httpx>=0.25
+
+# WebRTC
+aiortc==1.9.0
+aioice==0.9.0
+
+# Audio resampling
+soxr==0.3.7
+numpy<2  # soxr compiled against numpy 1.x
+
+# Gemini
+google-genai==1.9.0
+websockets==14.2
